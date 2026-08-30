@@ -1,0 +1,98 @@
+@import "tailwindcss";
+
+:root {
+  --background: #060907;
+  --foreground: #cdd8cf;
+
+  /* TTS Bed Check System — design tokens.
+     Ops-console palette: near-black ground, dark bottle-green structure,
+     copper/bronze accent (the flag's eagle, not a generic gold), status
+     colors kept monochrome-functional so alerts (Absent/Deserter) are the
+     only warm-red things on screen. */
+  --tts-bg: #060907;
+  --tts-bg-alt: #08100b;
+  --tts-panel: #0a120d;
+  --tts-panel-raised: #10190f;
+  --tts-border: #1c2e22;
+  --tts-border-strong: #2a4534;
+  --tts-text: #d8e0d5;
+  --tts-text-dim: #5c7160;
+  --tts-text-faint: #4a5e4e;
+  --tts-copper: #b5651d;
+  --tts-copper-bright: #c9803a;
+  --tts-steel: #5b8ba0;
+  --tts-status-present: #3ddc72;
+  --tts-status-late: #b5651d;
+  --tts-status-absent: #8a2e2e;
+  --tts-status-deserter: #c0392b;
+
+  /* Legacy aliases kept so existing components don't need per-file edits. */
+  --tts-gold: var(--tts-copper);
+  --tts-olive: var(--tts-steel);
+  --tts-olive-bright: var(--tts-steel);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: ui-monospace, "SFMono-Regular", "Cascadia Code", Menlo, Consolas, monospace;
+  --font-mono: ui-monospace, "SFMono-Regular", "Cascadia Code", Menlo, Consolas, monospace;
+}
+
+body {
+  background: var(--tts-bg);
+  color: var(--tts-text);
+  font-family: ui-monospace, "SFMono-Regular", "Cascadia Code", Menlo, Consolas, monospace;
+  background-image: repeating-linear-gradient(
+    0deg,
+    rgba(61, 220, 114, 0.02) 0px,
+    rgba(61, 220, 114, 0.02) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+}
+
+/* Zero rounded corners anywhere in the app — hard edges read as
+   instrument panel, not consumer app. Overrides any stray Tailwind
+   rounded-* utility left in a component. */
+* {
+  border-radius: 0 !important;
+}
+
+.tts-label {
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: var(--tts-text-faint);
+  text-transform: uppercase;
+}
+
+.tts-heading {
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+/* Signature element: a pulsing scan-target ring used on the kiosk window. */
+@keyframes tts-scan-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(181, 101, 29, 0.4); }
+  70% { box-shadow: 0 0 0 22px rgba(181, 101, 29, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(181, 101, 29, 0); }
+}
+.tts-scan-ring {
+  animation: tts-scan-pulse 2.2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+.tts-scan-ring:hover {
+  animation-duration: 1.1s;
+}
+
+/* Targeting-bracket corners for the scan reticle. */
+.tts-reticle { position: relative; }
+.tts-reticle::before,
+.tts-reticle::after,
+.tts-reticle > .br-tl,
+.tts-reticle > .br-tr,
+.tts-reticle > .br-bl,
+.tts-reticle > .br-br { position: absolute; width: 18px; height: 18px; border-color: var(--tts-copper); }
+.tts-reticle > .br-tl { top: 0; left: 0; border-top: 2px solid var(--tts-copper); border-left: 2px solid var(--tts-copper); }
+.tts-reticle > .br-tr { top: 0; right: 0; border-top: 2px solid var(--tts-copper); border-right: 2px solid var(--tts-copper); }
+.tts-reticle > .br-bl { bottom: 0; left: 0; border-bottom: 2px solid var(--tts-copper); border-left: 2px solid var(--tts-copper); }
+.tts-reticle > .br-br { bottom: 0; right: 0; border-bottom: 2px solid var(--tts-copper); border-right: 2px solid var(--tts-copper); }
