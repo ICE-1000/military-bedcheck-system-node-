@@ -74,7 +74,7 @@ export default function AdminDashboard() {
           onClick={runEvaluation}
           disabled={evaluating}
           className="px-4 py-2 text-[11px] tracking-wide disabled:opacity-60"
-          style={{ background: "var(--tts-copper)", color: "#0f1720" }}
+          style={{ background: "var(--tts-copper)", color: "var(--tts-ink)" }}
         >
           {evaluating ? "EVALUATING…" : "EVALUATE ABSENTEES NOW"}
         </button>

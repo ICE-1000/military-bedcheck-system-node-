@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { api } from "@/lib/api";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 const NAV = [
   { href: "/admin", label: "DASHBOARD", icon: "M4 4h7v7H4zM13 4h7v4h-7zM13 11h7v9h-7zM4 14h7v6H4z" },
@@ -122,9 +123,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           style={{ borderColor: "var(--tts-border)", color: "var(--tts-text-faint)" }}
         >
           <span>ZDF TRAINING WING · CAMP GAMMA</span>
-          <span style={{ color: "var(--tts-status-present)" }} className="font-mono text-xs">
-            {now.toLocaleTimeString("en-GB", { hour12: false })}Z
-          </span>
+          <div className="flex items-center gap-4">
+            <span style={{ color: "var(--tts-status-present)" }} className="font-mono text-xs">
+              {now.toLocaleTimeString("en-GB", { hour12: false })}Z
+            </span>
+            <ThemeToggle />
+          </div>
         </div>
         <main className="flex-1 p-8 overflow-y-auto">{children}</main>
       </div>

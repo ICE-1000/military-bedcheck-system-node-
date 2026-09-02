@@ -1,11 +1,15 @@
 import Link from "next/link";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 export default function Home() {
   return (
     <div
-      className="min-h-screen flex flex-col items-center justify-center px-6 text-center font-mono"
+      className="min-h-screen flex flex-col items-center justify-center px-6 text-center font-mono relative"
       style={{ background: "var(--tts-bg)", color: "var(--tts-text)" }}
     >
+      <div className="absolute top-6 right-6">
+        <ThemeToggle />
+      </div>
       <div className="flex items-center gap-2 mb-1">
         <ShieldStarIcon />
         <span className="text-[11px] tracking-[3px]" style={{ color: "var(--tts-copper)" }}>

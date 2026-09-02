@@ -9,6 +9,7 @@ import {
 import type {
   RegistrationResponseJSON,
   AuthenticationResponseJSON,
+  AuthenticatorTransportFuture,
 } from "@simplewebauthn/server";
 import { WebAuthnCredentialRepository } from "../repositories/webauthnCredentialRepository";
 import { TraineeRepository } from "../repositories/traineeRepository";
@@ -112,7 +113,9 @@ export const WebAuthnService = {
         id: stored.credential_id,
         publicKey: new Uint8Array(Buffer.from(stored.public_key, "base64")),
         counter: stored.counter,
-        transports: stored.transports ? (stored.transports.split(",") as never[]) : undefined,
+        transports: stored.transports
+          ? (stored.transports.split(",") as AuthenticatorTransportFuture[])
+          : undefined,
       },
     });
 

@@ -53,13 +53,27 @@ cross-origin). Nothing in the frontend touches the database directly.
 
 | Service | Tech |
 |---|---|
-| `frontend` | Next.js 16 (App Router, TypeScript, Tailwind) — UI only |
+| `frontend` | Next.js 14 (App Router, TypeScript, Tailwind v3) — UI only |
 | `backend` | Express + TypeScript, `pg` (node-postgres) direct to Supabase, no ORM |
 | `fingerprint-bridge` | Python + FastAPI + `pyzkfp`, external USB scanner only |
 
 Biometric enrollment/scan-in for the **built-in device sensor** uses
 `@simplewebauthn/server` (backend) + `@simplewebauthn/browser` (frontend) —
 this needs no Python bridge at all.
+
+**Why these specific versions**: this project deliberately runs on
+well-established, broadly-compatible releases rather than bleeding-edge
+ones — Next.js 14 (stable webpack bundler, not the newer Turbopack, which
+can be picky about CPU features on older hardware) with React 18,
+Tailwind v3, and Express 4 on plain Node.js. All of this is intended to
+install and run without issues on a normal Windows PC with modest specs
+and a standard Node LTS install — no exotic toolchains, no exotic native
+compilation. `npm audit` is clean on the backend; the frontend has a
+handful of residual advisories tied to Next.js features this app doesn't
+use at all (Server Actions, Middleware, Image Optimization — this app is
+pure client-rendered pages calling the Express API), left as-is rather
+than chasing the newest major version and reintroducing the
+compatibility trade-offs above.
 
 ## Setup
 

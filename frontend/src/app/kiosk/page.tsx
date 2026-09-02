@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { startAuthentication } from "@simplewebauthn/browser";
 import { api } from "@/lib/api";
+import { friendlyWebAuthnError } from "@/lib/webauthnErrors";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 type ScanState = "idle" | "scanning" | "success" | "error" | "network";
 
@@ -132,7 +134,7 @@ export default function KioskPage() {
       pushLog(data.traineeName, data.status);
       setScanState("success");
     } catch (err) {
-      setMessage(err instanceof Error ? err.message.toUpperCase() : "SCAN CANCELLED OR FAILED");
+      setMessage(friendlyWebAuthnError(err).toUpperCase());
       setScanState("error");
     } finally {
       resetSoon();
@@ -213,6 +215,7 @@ export default function KioskPage() {
           <span className="text-base font-mono tabular-nums" style={{ color: "var(--tts-status-present)" }}>
             {fmtClock(now)}Z
           </span>
+          <ThemeToggle />
         </div>
       </header>
 

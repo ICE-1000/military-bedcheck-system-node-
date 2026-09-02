@@ -36,8 +36,8 @@ try {
     );
   }
 
-  const username = process.env.SEED_DUTY_OFFICER_USERNAME || "levelx";
-  const password = process.env.SEED_DUTY_OFFICER_PASSWORD || "IcetrolIcetrol1!";
+  const username = process.env.SEED_DUTY_OFFICER_USERNAME || "dutyofficer";
+  const password = process.env.SEED_DUTY_OFFICER_PASSWORD || "ChangeMe123!";
   const passwordHash = await bcrypt.hash(password, 10);
   const officerResult = await pool.query(
     `INSERT INTO user_account (username, password_hash, role)

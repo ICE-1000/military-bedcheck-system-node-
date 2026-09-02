@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -33,9 +34,12 @@ export default function LoginPage() {
 
   return (
     <div
-      className="min-h-screen flex items-center justify-center px-6 font-mono"
+      className="min-h-screen flex items-center justify-center px-6 font-mono relative"
       style={{ background: "var(--tts-bg)", color: "var(--tts-text)" }}
     >
+      <div className="absolute top-6 right-6">
+        <ThemeToggle />
+      </div>
       <form
         onSubmit={onSubmit}
         className="w-full max-w-sm border p-8"
@@ -78,7 +82,7 @@ export default function LoginPage() {
           type="submit"
           disabled={loading}
           className="w-full py-2.5 text-[12px] tracking-wide disabled:opacity-60"
-          style={{ background: "var(--tts-copper)", color: "#0f1720" }}
+          style={{ background: "var(--tts-copper)", color: "var(--tts-ink)" }}
         >
           {loading ? "SIGNING IN…" : "SIGN IN"}
         </button>

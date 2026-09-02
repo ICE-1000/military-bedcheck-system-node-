@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { startRegistration } from "@simplewebauthn/browser";
 import { api } from "@/lib/api";
+import { friendlyWebAuthnError } from "@/lib/webauthnErrors";
 
 interface RefData {
   ranks: { id: number; name: string }[];
@@ -82,7 +83,7 @@ export default function NewTraineePage() {
       setDeviceMsg("FINGERPRINT ENROLLED ON THIS DEVICE.");
     } catch (err) {
       setDeviceStatus("error");
-      setDeviceMsg((err instanceof Error ? err.message : "Enrollment cancelled or failed").toUpperCase());
+      setDeviceMsg(friendlyWebAuthnError(err).toUpperCase());
     }
   }
 
@@ -210,7 +211,7 @@ export default function NewTraineePage() {
             type="submit"
             disabled={saving}
             className="w-full py-2.5 text-[12px] tracking-wide disabled:opacity-60"
-            style={{ background: "var(--tts-copper)", color: "#0f1720" }}
+            style={{ background: "var(--tts-copper)", color: "var(--tts-ink)" }}
           >
             {saving ? "SAVING…" : "SAVE & CONTINUE TO ENROLLMENT"}
           </button>
@@ -299,7 +300,7 @@ function EnrollBlock({
         className="px-4 py-2 text-[11px] tracking-wide disabled:opacity-60"
         style={{
           background: status === "done" ? "var(--tts-status-present)" : "var(--tts-steel)",
-          color: "#0a120d",
+          color: "var(--tts-ink)",
         }}
       >
         {status === "working" ? "WAITING FOR SCAN…" : status === "done" ? "ENROLLED ✓" : "ENROLL NOW"}

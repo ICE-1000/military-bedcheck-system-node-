@@ -1,14 +1,24 @@
-@import "tailwindcss";
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+  TTS Bed Check System — design tokens.
+  Ops-console palette: near-black ground, dark bottle-green structure,
+  copper/bronze accent (the flag's eagle, not a generic gold), status
+  colors kept monochrome-functional so alerts (Absent/Deserter) are the
+  only warm-red things on screen.
+
+  Two themes share the same token NAMES so every component that already
+  reads var(--tts-*) picks up the right values automatically — no
+  component needs to know which theme is active. Dark is the default
+  (root, no attribute needed); [data-theme="light"] on <html> overrides.
+*/
 
 :root {
   --background: #060907;
   --foreground: #cdd8cf;
 
-  /* TTS Bed Check System — design tokens.
-     Ops-console palette: near-black ground, dark bottle-green structure,
-     copper/bronze accent (the flag's eagle, not a generic gold), status
-     colors kept monochrome-functional so alerts (Absent/Deserter) are the
-     only warm-red things on screen. */
   --tts-bg: #060907;
   --tts-bg-alt: #08100b;
   --tts-panel: #0a120d;
@@ -20,11 +30,17 @@
   --tts-text-faint: #4a5e4e;
   --tts-copper: #b5651d;
   --tts-copper-bright: #c9803a;
+  --tts-copper-rgb: 181, 101, 29;
   --tts-steel: #5b8ba0;
   --tts-status-present: #3ddc72;
   --tts-status-late: #b5651d;
   --tts-status-absent: #8a2e2e;
   --tts-status-deserter: #c0392b;
+  /* Text color for anything sitting ON a copper/status-colored button —
+     dark ink here because those accents are bright against our near-black
+     ground; light theme below flips this since its accents run darker. */
+  --tts-ink: #0a0f0c;
+  --tts-scanline: rgba(61, 220, 114, 0.02);
 
   /* Legacy aliases kept so existing components don't need per-file edits. */
   --tts-gold: var(--tts-copper);
@@ -32,12 +48,39 @@
   --tts-olive-bright: var(--tts-steel);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: ui-monospace, "SFMono-Regular", "Cascadia Code", Menlo, Consolas, monospace;
-  --font-mono: ui-monospace, "SFMono-Regular", "Cascadia Code", Menlo, Consolas, monospace;
+:root[data-theme="light"] {
+  --background: #f2efe6;
+  --foreground: #1c2417;
+
+  --tts-bg: #f2efe6;
+  --tts-bg-alt: #e9e5d7;
+  --tts-panel: #faf8f2;
+  --tts-panel-raised: #ece8db;
+  --tts-border: #cdc6ac;
+  --tts-border-strong: #a89f80;
+  --tts-text: #1c2417;
+  --tts-text-dim: #52604a;
+  --tts-text-faint: #75816b;
+  /* Darker bronze than the dark theme's copper — the same accent hue,
+     tuned to stay legible as free-standing text/borders on a light,
+     paper-toned ground instead of near-black. */
+  --tts-copper: #8a4a14;
+  --tts-copper-bright: #a35c1c;
+  --tts-copper-rgb: 138, 74, 20;
+  --tts-steel: #2f5f73;
+  --tts-status-present: #1f7a41;
+  --tts-status-late: #8a4a14;
+  --tts-status-absent: #8a2e24;
+  --tts-status-deserter: #a3271f;
+  /* Accents are now dark-ish (tuned for contrast on paper), so anything
+     sitting on top of one needs light ink, not dark. */
+  --tts-ink: #f7f5ee;
+  --tts-scanline: rgba(28, 36, 23, 0.02);
 }
+
+/* Font family and background/foreground color mapping now live in
+   tailwind.config.js (Tailwind v3 convention) rather than here — v4's
+   inline @theme block isn't available in v3. */
 
 body {
   background: var(--tts-bg);
@@ -45,11 +88,12 @@ body {
   font-family: ui-monospace, "SFMono-Regular", "Cascadia Code", Menlo, Consolas, monospace;
   background-image: repeating-linear-gradient(
     0deg,
-    rgba(61, 220, 114, 0.02) 0px,
-    rgba(61, 220, 114, 0.02) 1px,
+    var(--tts-scanline) 0px,
+    var(--tts-scanline) 1px,
     transparent 1px,
     transparent 3px
   );
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 /* Zero rounded corners anywhere in the app — hard edges read as
@@ -73,9 +117,9 @@ body {
 
 /* Signature element: a pulsing scan-target ring used on the kiosk window. */
 @keyframes tts-scan-pulse {
-  0% { box-shadow: 0 0 0 0 rgba(181, 101, 29, 0.4); }
-  70% { box-shadow: 0 0 0 22px rgba(181, 101, 29, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(181, 101, 29, 0); }
+  0% { box-shadow: 0 0 0 0 rgba(var(--tts-copper-rgb), 0.4); }
+  70% { box-shadow: 0 0 0 22px rgba(var(--tts-copper-rgb), 0); }
+  100% { box-shadow: 0 0 0 0 rgba(var(--tts-copper-rgb), 0); }
 }
 .tts-scan-ring {
   animation: tts-scan-pulse 2.2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
@@ -96,3 +140,21 @@ body {
 .tts-reticle > .br-tr { top: 0; right: 0; border-top: 2px solid var(--tts-copper); border-right: 2px solid var(--tts-copper); }
 .tts-reticle > .br-bl { bottom: 0; left: 0; border-bottom: 2px solid var(--tts-copper); border-left: 2px solid var(--tts-copper); }
 .tts-reticle > .br-br { bottom: 0; right: 0; border-bottom: 2px solid var(--tts-copper); border-right: 2px solid var(--tts-copper); }
+
+/* Theme toggle switch */
+.tts-theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--tts-border);
+  background: var(--tts-panel);
+  color: var(--tts-text-dim);
+  padding: 6px 10px;
+  font-size: 10px;
+  letter-spacing: 1px;
+  cursor: pointer;
+}
+.tts-theme-toggle:hover {
+  border-color: var(--tts-copper);
+  color: var(--tts-text);
+}

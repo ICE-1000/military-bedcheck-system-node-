@@ -124,7 +124,7 @@ export default function SchedulePage() {
           type="submit"
           disabled={saving}
           className="px-4 py-2 text-[11px] tracking-wide disabled:opacity-60"
-          style={{ background: "var(--tts-copper)", color: "#0f1720" }}
+          style={{ background: "var(--tts-copper)", color: "var(--tts-ink)" }}
         >
           {saving ? "SAVING…" : "SAVE OVERRIDE"}
         </button>

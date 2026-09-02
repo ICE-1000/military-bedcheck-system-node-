@@ -1,25 +1,54 @@
 import { Router } from "express";
+import { z } from "zod";
 import { WebAuthnService } from "../lib/services/webauthnService";
 import { requireDutyOfficer } from "../lib/auth/guard";
 import { requireCampNetwork } from "../lib/auth/networkGuard";
-import { stashChallenge, readChallenge, clearChallenge } from "../lib/auth/challenge";
+import {
+  stashRegisterChallenge,
+  readRegisterChallenge,
+  clearRegisterChallenge,
+  stashAuthenticateChallenge,
+  readAuthenticateChallenge,
+  clearAuthenticateChallenge,
+} from "../lib/auth/challenge";
 import { BedCheckService } from "../lib/services/bedCheckService";
 import { TraineeRepository } from "../lib/repositories/traineeRepository";
 
 export const webauthnRouter = Router();
 
+const TraineeIdSchema = z.object({ traineeId: z.number().int().positive() });
+
 // --- Enrollment (Duty Officer only) ---
 
 webauthnRouter.post("/register/options", requireDutyOfficer, async (req, res) => {
-  const { traineeId } = req.body;
-  const options = await WebAuthnService.getRegistrationOptions(traineeId);
-  stashChallenge(res, options.challenge);
-  res.json(options);
+  const parsed = TraineeIdSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "A valid traineeId is required" });
+    return;
+  }
+
+  try {
+    const options = await WebAuthnService.getRegistrationOptions(parsed.data.traineeId);
+    stashRegisterChallenge(res, options.challenge);
+    res.json(options);
+  } catch (err) {
+    res.status(404).json({ error: err instanceof Error ? err.message : "Trainee not found" });
+  }
+});
+
+const VerifyRegistrationSchema = z.object({
+  traineeId: z.number().int().positive(),
+  response: z.any(),
 });
 
 webauthnRouter.post("/register/verify", requireDutyOfficer, async (req, res) => {
-  const { traineeId, response } = req.body;
-  const expectedChallenge = readChallenge(req);
+  const parsed = VerifyRegistrationSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "A valid traineeId and response are required" });
+    return;
+  }
+  const { traineeId, response } = parsed.data;
+  const expectedChallenge = readRegisterChallenge(req);
   if (!expectedChallenge) {
     res.status(400).json({ error: "Enrollment session expired, try again" });
     return;
@@ -31,7 +60,7 @@ webauthnRouter.post("/register/verify", requireDutyOfficer, async (req, res) => 
       response,
       expectedChallenge
     );
-    clearChallenge(res);
+    clearRegisterChallenge(res);
 
     if (!verification.verified) {
       res.status(400).json({ error: "Fingerprint enrollment could not be verified" });
@@ -50,13 +79,17 @@ webauthnRouter.post("/register/verify", requireDutyOfficer, async (req, res) => 
 
 webauthnRouter.post("/authenticate/options", requireCampNetwork, async (_req, res) => {
   const options = await WebAuthnService.getAuthenticationOptions();
-  stashChallenge(res, options.challenge);
+  stashAuthenticateChallenge(res, options.challenge);
   res.json(options);
 });
 
 webauthnRouter.post("/authenticate/verify", requireCampNetwork, async (req, res) => {
-  const { response } = req.body;
-  const expectedChallenge = readChallenge(req);
+  const response = req.body?.response;
+  if (!response || typeof response !== "object") {
+    res.status(400).json({ error: "A valid scan response is required" });
+    return;
+  }
+  const expectedChallenge = readAuthenticateChallenge(req);
   if (!expectedChallenge) {
     res.status(400).json({ error: "Scan session expired, please try again" });
     return;
@@ -67,7 +100,7 @@ webauthnRouter.post("/authenticate/verify", requireCampNetwork, async (req, res)
       response,
       expectedChallenge
     );
-    clearChallenge(res);
+    clearAuthenticateChallenge(res);
 
     if (!verification.verified) {
       res.status(401).json({ error: "Fingerprint not recognised" });

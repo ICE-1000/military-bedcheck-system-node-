@@ -38,7 +38,11 @@ export default function NetworkPage() {
 
   function useDetectedIp() {
     if (!myIp) return;
-    setForm({ ...form, cidr: `${myIp}/32` });
+    // IPv6 addresses (contain ':') need a /128 single-host prefix;
+    // IPv4 addresses need /32. Using the wrong one produces an invalid
+    // CIDR (e.g. "::1/32" has no valid IPv6 network reduction).
+    const prefix = myIp.includes(":") ? "128" : "32";
+    setForm({ ...form, cidr: `${myIp}/${prefix}` });
   }
 
   async function submit(e: React.FormEvent) {
@@ -111,7 +115,7 @@ export default function NetworkPage() {
           <label className="tts-label block mb-1.5">CIDR / IP RANGE</label>
           <input
             required
-            placeholder="E.G. 105.161.10.0/24 OR 105.161.10.4/32 FOR A SINGLE IP"
+            placeholder="E.G. 105.161.10.0/24, OR /32 FOR ONE IPv4 ADDRESS, /128 FOR ONE IPv6 ADDRESS"
             className="w-full border px-3 py-2 bg-transparent text-[13px]"
             style={{ borderColor: "var(--tts-border)", color: "var(--tts-text)" }}
             value={form.cidr}
@@ -156,7 +160,7 @@ export default function NetworkPage() {
           type="submit"
           disabled={saving}
           className="px-4 py-2 text-[11px] tracking-wide disabled:opacity-60"
-          style={{ background: "var(--tts-copper)", color: "#0f1720" }}
+          style={{ background: "var(--tts-copper)", color: "var(--tts-ink)" }}
         >
           {saving ? "SAVING…" : "ADD TO ALLOWLIST"}
         </button>

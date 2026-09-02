@@ -34,8 +34,27 @@ networkRouter.post("/", requireDutyOfficer, async (req: AuthedRequest, res) => {
     );
     res.status(201).json({ network });
   } catch (err) {
+    const pgCode = (err as { code?: string })?.code;
+    const rawMessage = err instanceof Error ? err.message : "";
+
+    // Postgres's cidr type rejects addresses with nonzero "host bits" for
+    // the given prefix length (invalid_text_representation, code 22P02) —
+    // e.g. "::1/32" (wrong prefix length for an IPv6 address) or
+    // "105.161.10.5/24" (a host address, not the network address).
+    if (pgCode === "22P02" || /cidr/i.test(rawMessage)) {
+      res.status(400).json({
+        error:
+          "Invalid CIDR. For a single address use /32 (IPv4) or /128 (IPv6) — " +
+          "e.g. 105.161.10.4/32 or ::1/128. For a range, the address must be the " +
+          "network address itself, not a host within it — e.g. 105.161.10.0/24, " +
+          "not 105.161.10.5/24.",
+      });
+      return;
+    }
+
+    console.error("Failed to save allowed network:", err);
     res.status(400).json({
-      error: err instanceof Error ? err.message : "Could not save network — check the CIDR format",
+      error: rawMessage || "Could not save network",
     });
   }
 });
