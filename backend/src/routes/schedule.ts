@@ -4,10 +4,14 @@ import { requireDutyOfficer, type AuthedRequest } from "../lib/auth/guard";
 
 export const scheduleRouter = Router();
 
-scheduleRouter.get("/", async (req, res) => {
+scheduleRouter.get("/", async (req, res, next) => {
   const date = (req.query.date as string) || new Date().toISOString().slice(0, 10);
-  const session = await SessionScheduler.getOrCreateSession(date);
-  res.json({ session });
+  try {
+    const session = await SessionScheduler.getOrCreateSession(date);
+    res.json({ session, now: new Date().toISOString() });
+  } catch (err) {
+    next(err); // polled constantly: a database blip must not take the API down
+  }
 });
 
 scheduleRouter.post("/", requireDutyOfficer, async (req: AuthedRequest, res) => {

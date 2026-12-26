@@ -10,7 +10,8 @@ const FLAG_TO_STATUS: Record<FlagType, AttendanceStatus> = {
   ON_RECESS: "ON_RECESS",
 };
 
-const DESERTER_THRESHOLD = 3;
+export const AWOL_THRESHOLD = 3;
+export const DESERTER_THRESHOLD = 21;
 
 /**
  * AttendanceStatusStrategy — Strategy pattern interface.
@@ -27,13 +28,6 @@ export interface AttendanceStatusStrategy {
   }): Promise<{ status: AttendanceStatus; incrementMiss: boolean; resetMiss: boolean }>;
 }
 
-/**
- * WindowedTimingStrategy — the primary strategy used at bed check.
- * Implements the full decision tree from the Activity Diagram:
- * scanned in-window → Present; scanned in late window → Late;
- * otherwise fall through to Guard/Pass/Sick/Mission/Recess flags,
- * then Absent or (via DeserterEvaluationStrategy) Deserter.
- */
 export const WindowedTimingStrategy: AttendanceStatusStrategy = {
   async determineStatus({ traineeId, session, scanTimeISO, unexplainedMissCount }) {
     if (scanTimeISO) {
@@ -59,7 +53,7 @@ export const WindowedTimingStrategy: AttendanceStatusStrategy = {
       };
     }
 
-    return DeserterEvaluationStrategy.determineStatus({
+    return AwolEvaluationStrategy.determineStatus({
       traineeId,
       session,
       scanTimeISO,
@@ -68,16 +62,14 @@ export const WindowedTimingStrategy: AttendanceStatusStrategy = {
   },
 };
 
-/**
- * DeserterEvaluationStrategy — applied once a trainee has no scan and no
- * Guard/Pass/Sick/Mission/Recess flag covering the session date. Escalates
- * to Deserter after three unexplained misses.
- */
-export const DeserterEvaluationStrategy: AttendanceStatusStrategy = {
+export const AwolEvaluationStrategy: AttendanceStatusStrategy = {
   async determineStatus({ unexplainedMissCount }) {
     const nextCount = unexplainedMissCount + 1;
     if (nextCount >= DESERTER_THRESHOLD) {
       return { status: "DESERTER", incrementMiss: true, resetMiss: false };
+    }
+    if (nextCount >= AWOL_THRESHOLD) {
+      return { status: "AWOL", incrementMiss: true, resetMiss: false };
     }
     return { status: "ABSENT", incrementMiss: true, resetMiss: false };
   },

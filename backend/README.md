@@ -35,6 +35,11 @@ intentionally public — they're the ones the Trainee Kiosk itself calls.
 | POST | `/api/auth/login` | public | Duty Officer sign-in |
 | POST | `/api/auth/logout` | public | Clear session |
 | GET | `/api/auth/me` | public | Check current session |
+| POST | `/api/auth/password` | 🔒 | Change your own password |
+| GET | `/api/users` | 🔒 admin | List console accounts |
+| POST | `/api/users` | 🔒 admin | Add an account (`admin` or `duty_officer`) |
+| PATCH | `/api/users/:id` | 🔒 admin | Change role, name, or deactivate / reactivate |
+| POST | `/api/users/:id/password` | 🔒 admin | Reset someone's password |
 | GET | `/api/reference` | public | Ranks + rooms for dropdowns |
 | GET | `/api/trainees` | 🔒 | List trainees |
 | POST | `/api/trainees` | 🔒 | Register a trainee (FR-1) |
@@ -43,14 +48,16 @@ intentionally public — they're the ones the Trainee Kiosk itself calls.
 | POST | `/api/webauthn/register/verify` | 🔒 | Complete built-in-device enrollment |
 | POST | `/api/webauthn/authenticate/options` | 🌐 | Kiosk: start built-in-device scan |
 | POST | `/api/webauthn/authenticate/verify` | 🌐 | Kiosk: complete built-in-device scan → logs attendance |
-| POST | `/api/external/enroll` | 🔒 | Store backup of external scanner template |
-| POST | `/api/external/scan` | 🌐 | Kiosk: log attendance from external scanner identify result |
+| POST | `/api/external/enroll` | 🔒 | Store the external scanner template (master copy) |
+| GET | `/api/external/templates` | bridge secret | Bridge: download all templates for matching |
+| POST | `/api/external/challenge` | 🌐 | Kiosk: one-time challenge for the bridge to sign |
+| POST | `/api/external/scan` | 🌐 | Kiosk: log attendance from a bridge-signed scan |
 | GET | `/api/schedule` | public | Today's (or `?date=`) bed check session |
 | POST | `/api/schedule` | 🔒 | Override the schedule for a specific date (FR-3c) |
 | GET | `/api/flags` | 🔒 | Flags active today |
 | POST | `/api/flags` | 🔒 | Record a Guard/Pass/Sick/Mission/Recess flag |
 | GET | `/api/sitrep` | 🔒 | Generate the SITREP report for a date |
-| POST | `/api/bedcheck/evaluate-absentees` | 🔒 | Run absentee/deserter evaluation for a date |
+| POST | `/api/bedcheck/evaluate-absentees` | 🔒 | Run absentee/AWOL/deserter evaluation for a date |
 | GET | `/api/network` | 🔒 | List the camp-WiFi IP/CIDR allowlist |
 | POST | `/api/network` | 🔒 | Add a network to the allowlist |
 | DELETE | `/api/network/:id` | 🔒 | Remove a network from the allowlist |

@@ -9,13 +9,21 @@ function todayDateStr(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-/**
- * BedCheckService — Service.
- * Central orchestrator for the bed check flow described in the Sequence
- * and Activity Diagrams: resolves today's session (default or overridden),
- * applies the AttendanceStatusStrategy, persists the AttendanceRecord, and
- * publishes to AttendanceNotifier on Deserter escalation.
- */
+export class BedCheckNotOpenError extends Error {
+  constructor(windowStart: string | Date) {
+    const opens = new Date(windowStart).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+    super(`Bed check is not open yet. It opens at ${opens}. Fingerprint recognised, nothing recorded.`);
+    this.name = "BedCheckNotOpenError";
+  }
+}
+
+export interface ScanResult {
+  status: AttendanceStatus;
+  sessionDate: string;
+  alreadyScanned: boolean;
+  scannedAt: string | null;
+}
+
 export const BedCheckService = {
   /**
    * Processes a fingerprint scan, from either the built-in device sensor
@@ -23,16 +31,31 @@ export const BedCheckService = {
    * resolved by the caller (WebAuthn credential lookup, or external bridge
    * DBIdentify match) — this service handles status determination onward.
    */
-  async processScan(
-    traineeId: number,
-    scanSource: ScanSource
-  ): Promise<{ status: AttendanceStatus; sessionDate: string }> {
+  async processScan(traineeId: number, scanSource: ScanSource): Promise<ScanResult> {
     const dateStr = todayDateStr();
     const nowISO = new Date().toISOString();
     const session = await SessionScheduler.getOrCreateSession(dateStr);
 
     const trainee = await TraineeRepository.findById(traineeId);
     if (!trainee) throw new Error("Trainee not found for scan");
+
+    if (new Date(nowISO).getTime() < new Date(session.window_start).getTime()) {
+      throw new BedCheckNotOpenError(session.window_start);
+    }
+
+    const already = async (): Promise<ScanResult | null> => {
+      const existing = await AttendanceRepository.findBySessionAndTrainee(session.id, traineeId);
+      return existing
+        ? {
+            status: existing.status,
+            sessionDate: dateStr,
+            alreadyScanned: true,
+            scannedAt: existing.timestamp_scanned ? new Date(existing.timestamp_scanned).toISOString() : null,
+          }
+        : null;
+    };
+    const earlier = await already();
+    if (earlier) return earlier;
 
     const result = await WindowedTimingStrategy.determineStatus({
       traineeId,
@@ -41,20 +64,24 @@ export const BedCheckService = {
       unexplainedMissCount: trainee.unexplained_miss_count,
     });
 
-    await AttendanceRepository.save({
+    const inserted = await AttendanceRepository.insertIfAbsent({
       traineeId,
       sessionId: session.id,
       status: result.status,
       timestampScanned: nowISO,
       scanSource,
     });
+    if (!inserted) {
+      return (await already())!;
+    }
 
     if (result.incrementMiss) await TraineeRepository.incrementMissCount(traineeId);
     if (result.resetMiss) await TraineeRepository.resetMissCount(traineeId);
     await TraineeRepository.updateStatus(traineeId, result.status);
 
-    if (result.status === "DESERTER") {
-      await AttendanceNotifier.notifyDeserterFlagged({
+    if ((result.status === "AWOL" || result.status === "DESERTER") && trainee.current_status !== result.status) {
+      await AttendanceNotifier.notifyAwol({
+        status: result.status,
         traineeId,
         traineeName: trainee.name,
         svcNo: trainee.svc_no,
@@ -63,14 +90,9 @@ export const BedCheckService = {
       });
     }
 
-    return { status: result.status, sessionDate: dateStr };
+    return { status: result.status, sessionDate: dateStr, alreadyScanned: false, scannedAt: nowISO };
   },
 
-  /**
-   * Auto-Evaluate Absentees (UC): run for every trainee who has no
-   * AttendanceRecord for the given session once its late window has closed.
-   * Applies Guard/Pass/Sick/Mission/Recess flags, else Absent/Deserter.
-   */
   async evaluateAbsentees(sessionDate: string): Promise<{ evaluated: number }> {
     const session = await SessionScheduler.getOrCreateSession(sessionDate);
     const nowISO = new Date().toISOString();
@@ -104,8 +126,9 @@ export const BedCheckService = {
       if (result.resetMiss) await TraineeRepository.resetMissCount(traineeId);
       await TraineeRepository.updateStatus(traineeId, result.status);
 
-      if (result.status === "DESERTER") {
-        await AttendanceNotifier.notifyDeserterFlagged({
+      if ((result.status === "AWOL" || result.status === "DESERTER") && trainee.current_status !== result.status) {
+        await AttendanceNotifier.notifyAwol({
+          status: result.status,
           traineeId,
           traineeName: trainee.name,
           svcNo: trainee.svc_no,

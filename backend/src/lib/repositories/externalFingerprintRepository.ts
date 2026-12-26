@@ -7,14 +7,6 @@ export interface ExternalTemplateRow {
   enrolled_at: string;
 }
 
-/**
- * ExternalFingerprintRepository — stores a backup copy of the fingerprint
- * template captured through the external USB scanner (e.g. ZK4500) via the
- * local fingerprint bridge service. The bridge does the real 1:N matching
- * against its own local device DB (see /fingerprint-bridge); this table is
- * the system-of-record backup and lets the bridge be re-synced if its local
- * cache is ever lost.
- */
 export const ExternalFingerprintRepository = {
   async save(traineeId: number, templateData: string): Promise<ExternalTemplateRow> {
     const row = await queryOne<ExternalTemplateRow>(
@@ -33,6 +25,18 @@ export const ExternalFingerprintRepository = {
       `SELECT * FROM external_fingerprint_template WHERE trainee_id = $1`,
       [traineeId]
     );
+  },
+
+  async findOtherOwner(traineeId: number, templateData: string): Promise<{ trainee_id: number } | null> {
+    return queryOne<{ trainee_id: number }>(
+      `SELECT trainee_id FROM external_fingerprint_template WHERE template_data = $1 AND trainee_id <> $2 LIMIT 1`,
+      [templateData, traineeId]
+    );
+  },
+
+  async deleteForTrainee(traineeId: number): Promise<number> {
+    const rows = await query(`DELETE FROM external_fingerprint_template WHERE trainee_id = $1 RETURNING id`, [traineeId]);
+    return rows.length;
   },
 
   async listAll(): Promise<ExternalTemplateRow[]> {

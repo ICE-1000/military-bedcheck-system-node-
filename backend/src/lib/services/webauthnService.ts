@@ -37,6 +37,9 @@ export const WebAuthnService = {
     if (!trainee) throw new Error("Trainee not found");
 
     const existing = await WebAuthnCredentialRepository.listForTrainee(traineeId);
+    if (existing.length) {
+      throw new Error(`${trainee.name} already has a fingerprint enrolled on a device sensor. Remove it first to enrol a new one.`);
+    }
 
     const options = await generateRegistrationOptions({
       rpName: rpName(),

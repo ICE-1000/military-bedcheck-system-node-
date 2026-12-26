@@ -3,3 +3,16 @@ dist/
 .env
 .env.local
 *.log
+
+# Fingerprint bridge: local biometric templates and venv
+backend/fingerprint-bridge/templates.json
+backend/fingerprint-bridge/templates.tmp
+backend/fingerprint-bridge/venv/
+__pycache__/
+
+# Website build made by start-bedcheck.ps1
+frontend/.next-live/
+
+# Fingerprint bridge run by the backend
+backend/.bridge.pid
+backend/fingerprint-bridge/bridge.log

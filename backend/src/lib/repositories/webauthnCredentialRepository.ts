@@ -45,6 +45,11 @@ export const WebAuthnCredentialRepository = {
     );
   },
 
+  async deleteForTrainee(traineeId: number): Promise<number> {
+    const rows = await query(`DELETE FROM webauthn_credential WHERE trainee_id = $1 RETURNING id`, [traineeId]);
+    return rows.length;
+  },
+
   async listForTrainee(traineeId: number): Promise<WebAuthnCredentialRow[]> {
     return query<WebAuthnCredentialRow>(
       `SELECT * FROM webauthn_credential WHERE trainee_id = $1`,

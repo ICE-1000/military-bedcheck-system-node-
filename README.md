@@ -5,13 +5,13 @@ training camp, built per the accompanying Software Engineering Report and
 Project Proposal. Two main actors: **Duty Officer** (admin console) and
 **Trainee** (kiosk scan window).
 
-This project is split into three independent services:
+This project is split into two services, with the fingerprint bridge inside the backend:
 
 ```
 tts-project/
   frontend/            Next.js app — Duty Officer Console + Trainee Kiosk (UI only)
   backend/              Express + TypeScript API — all business logic and the database
-  fingerprint-bridge/   Python/FastAPI service for the external USB scanner (optional)
+    fingerprint-bridge/ Python/FastAPI service for the USB reader, started by the backend
 ```
 
 The frontend talks to the backend entirely over HTTP (`fetch`, with
@@ -20,25 +20,25 @@ cross-origin). Nothing in the frontend touches the database directly.
 
 ## What's implemented
 
-- **Duty Officer Console** (`frontend`, `/login`, `/admin/*`) — trainee
+- **Duty Officer Console** (`frontend`, `/highmoraleHQ`, `/admin/*`) — trainee
   registration with Rank/Room dropdowns, biometric enrollment (both
   options below), status flags (Guard/Pass/Sick/On Mission/On Recess), bed
   check schedule override, SITREP report generation.
-- **Trainee Kiosk window** (`frontend`, `/kiosk`) — the scan-in screen,
+- **Trainee Kiosk window** (`frontend`, `/`) — the scan-in screen,
   offering **two fingerprint options**:
   1. **This device's own sensor** — via WebAuthn (Windows Hello, Touch ID,
      Android fingerprint, or any platform authenticator already built into
      the kiosk PC/phone). No extra hardware required.
   2. **External USB scanner** — via the local Python bridge
-     (`fingerprint-bridge/`), for a ZK4500-class USB fingerprint reader.
+     (`backend/fingerprint-bridge/`), for a ZK4500-class USB fingerprint reader.
 - **Business logic** (`backend`), matching the design's patterns exactly:
   - `SessionScheduler` — default weekday (22:30–23:00) / weekend
     (23:00–23:30) schedule with a 30-minute late window, plus Duty Officer
     overrides (`backend/src/lib/services/sessionScheduler.ts`).
-  - `WindowedTimingStrategy` / `DeserterEvaluationStrategy` — Strategy
-    pattern for Present/Late/Guard/Pass/Sick/Mission/Recess/Absent/Deserter
+  - `WindowedTimingStrategy` / `AwolEvaluationStrategy` — Strategy
+    pattern for Present/Late/Guard/Pass/Sick/Mission/Recess/Absent/AWOL (3 days absent in a row)/Deserter (21 days)
     (`backend/src/lib/strategies/`).
-  - `AttendanceNotifier` — Observer pattern for deserter escalation
+  - `AttendanceNotifier` — Observer pattern for AWOL (3 days) and Deserter (21 days) escalation
     (`backend/src/lib/services/attendanceNotifier.ts`).
   - `ReportFactory` — Factory pattern generating the exact SITREP text
     format (`backend/src/lib/services/reportFactory.ts`).
@@ -55,7 +55,7 @@ cross-origin). Nothing in the frontend touches the database directly.
 |---|---|
 | `frontend` | Next.js 14 (App Router, TypeScript, Tailwind v3) — UI only |
 | `backend` | Express + TypeScript, `pg` (node-postgres) direct to Supabase, no ORM |
-| `fingerprint-bridge` | Python + FastAPI + `pyzkfp`, external USB scanner only |
+| `backend/fingerprint-bridge` | Python + FastAPI + `pyzkfp`, external USB scanner only |
 
 Biometric enrollment/scan-in for the **built-in device sensor** uses
 `@simplewebauthn/server` (backend) + `@simplewebauthn/browser` (frontend) —
@@ -89,12 +89,15 @@ cp .env.example .env
 # and leave FRONTEND_ORIGIN / WEBAUTHN_* as their local-dev defaults.
 npm install
 npm run db:migrate   # creates all tables
-npm run db:seed      # seeds ranks, rooms, and a Duty Officer login
+npm run db:seed      # seeds ranks, rooms, and the first administrator login
 ```
 
-The seed script prints the Duty Officer username/password it created —
-**change this password after first login** (or set
-`SEED_DUTY_OFFICER_PASSWORD` before seeding).
+The seed script prints the administrator username/password it created —
+**change this password after first login** under *My account* (or set
+`SEED_DUTY_OFFICER_PASSWORD` before seeding). Administrators add further
+accounts, administrators or duty officers, on the console's *Users* page.
+If no administrator exists, the oldest active account becomes one when the
+backend starts.
 
 ### 2. Backend
 
@@ -114,19 +117,20 @@ npm run dev
 # → http://localhost:3000
 ```
 
-- Duty Officer Console: http://localhost:3000/login
-- Trainee Kiosk: http://localhost:3000/kiosk
+- Duty Officer Console: http://localhost:3000/highmoraleHQ (not linked anywhere in the app)
+- Trainee Kiosk: http://localhost:3000
 
 ### 4. (Optional) External USB scanner
 
 If you're using a ZK4500-class scanner in addition to built-in device
-sensors, see `fingerprint-bridge/README.md` to set that up on the kiosk
+sensors, see `backend/fingerprint-bridge/README.md` to set that up on the kiosk
 PC. Skip this entirely if you're only using device sensors (WebAuthn) —
 the kiosk's "This Device" option works with no extra setup.
 
-You'll be running **three processes** side by side during development:
-backend (`:4000`), frontend (`:3000`), and — only if you're using it —
-the fingerprint bridge (`:8001`).
+You'll be running **two processes** during development: the backend
+(`:4000`) and the frontend (`:3000`). The backend starts the fingerprint
+bridge (`:8001`) itself and stops it when it closes; set
+`FINGERPRINT_BRIDGE_AUTOSTART=false` in `backend/.env` to turn that off.
 
 ## Notes on WebAuthn (built-in device fingerprint)
 
@@ -169,7 +173,7 @@ backend/
       auth/                 Session cookies, WebAuthn challenge cookies, guard middleware
   scripts/
     migrate.mjs             One-time schema setup against Supabase
-    seed.mjs                 Reference data + initial Duty Officer account
+    seed.mjs                 Reference data + the first administrator account
 
 frontend/
   src/
@@ -179,8 +183,8 @@ frontend/
       login/                 Duty Officer login
     lib/api.ts              Thin fetch client for calling the backend
 
-fingerprint-bridge/
-  main.py                  FastAPI service wrapping pyzkfp for the ZK4500
+backend/fingerprint-bridge/
+  main.py                  FastAPI service for the USB reader (run by the backend)
 ```
 
 ## Relationship to the design documents

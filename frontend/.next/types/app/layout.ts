@@ -1,4 +1,4 @@
-// File: C:\Users\muson\Downloads\tts-bedcheck-system (5)\frontend\src\app\layout.tsx
+// File: X:\u\military-bedcheck-system-node-\frontend\src\app\layout.tsx
 import * as entry from '../../../src/app/layout.js'
 import type { ResolvingMetadata, ResolvingViewport } from 'next/dist/lib/metadata/types/metadata-interface.js'
 

@@ -38,6 +38,24 @@ export const AttendanceRepository = {
     return row;
   },
 
+  async insertIfAbsent(input: SaveAttendanceInput): Promise<AttendanceRecord | null> {
+    return queryOne<AttendanceRecord>(
+      `INSERT INTO attendance_record
+        (trainee_id, session_id, timestamp_scanned, status, remarks, scan_source)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT (trainee_id, session_id) DO NOTHING
+       RETURNING *`,
+      [
+        input.traineeId,
+        input.sessionId,
+        input.timestampScanned ?? null,
+        input.status,
+        input.remarks ?? null,
+        input.scanSource ?? null,
+      ]
+    );
+  },
+
   async findBySessionAndTrainee(sessionId: number, traineeId: number): Promise<AttendanceRecord | null> {
     return queryOne<AttendanceRecord>(
       `SELECT * FROM attendance_record WHERE session_id = $1 AND trainee_id = $2`,
@@ -72,13 +90,48 @@ export const AttendanceRepository = {
 
   async historyForTrainee(traineeId: number, limit = 60) {
     return query(
-      `SELECT ar.*, s.session_date, s.day_type
+      `SELECT ar.*, to_char(s.session_date, 'YYYY-MM-DD') AS session_date, s.day_type
        FROM attendance_record ar
        JOIN bedcheck_session s ON s.id = ar.session_id
        WHERE ar.trainee_id = $1
        ORDER BY s.session_date DESC
        LIMIT $2`,
       [traineeId, limit]
+    );
+  },
+
+  async nominalRollForSession(sessionId: number) {
+    return query<{
+      status: string;
+      timestamp_scanned: string | null;
+      remarks: string | null;
+      svc_no: string;
+      name: string;
+      gender: string;
+      rank_name: string;
+      room_no: string;
+      unexplained_miss_count: number;
+      flag_start: string | null;
+      flag_end: string | null;
+    }>(
+      `SELECT ar.status, ar.timestamp_scanned, ar.remarks,
+         t.svc_no, t.name, t.gender, r.name AS rank_name, rm.room_no, rm.hostel, t.unexplained_miss_count,
+         to_char(f.start_date, 'YYYY-MM-DD') AS flag_start, to_char(f.end_date, 'YYYY-MM-DD') AS flag_end
+       FROM attendance_record ar
+       JOIN bedcheck_session s ON s.id = ar.session_id
+       JOIN trainee t ON t.id = ar.trainee_id
+       JOIN rank r ON r.id = t.rank_id
+       JOIN room rm ON rm.id = t.room_id
+       -- the authorisation (guard, pass, sick...) behind the status, for its dates
+       LEFT JOIN LATERAL (
+         SELECT start_date, end_date FROM status_flag sf
+         WHERE sf.trainee_id = t.id AND sf.flag_type = ar.status
+           AND sf.start_date <= s.session_date AND sf.end_date >= s.session_date
+         ORDER BY sf.end_date DESC LIMIT 1
+       ) f ON true
+       WHERE ar.session_id = $1
+       ORDER BY rm.room_no, t.name`,
+      [sessionId]
     );
   },
 

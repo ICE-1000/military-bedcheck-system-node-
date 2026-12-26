@@ -32,7 +32,8 @@ webauthnRouter.post("/register/options", requireDutyOfficer, async (req, res) =>
     stashRegisterChallenge(res, options.challenge);
     res.json(options);
   } catch (err) {
-    res.status(404).json({ error: err instanceof Error ? err.message : "Trainee not found" });
+    const message = err instanceof Error ? err.message : "Trainee not found";
+    res.status(/already/.test(message) ? 409 : 404).json({ error: message });
   }
 });
 
@@ -115,6 +116,8 @@ webauthnRouter.post("/authenticate/verify", requireCampNetwork, async (req, res)
       traineeName: trainee?.name,
       svcNo: trainee?.svc_no,
       status: result.status,
+      alreadyScanned: result.alreadyScanned,
+      scannedAt: result.scannedAt,
     });
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : "Scan failed" });
