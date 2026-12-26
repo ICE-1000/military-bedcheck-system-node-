@@ -13,7 +13,7 @@ const NewFlagSchema = z.object({
 });
 
 flagsRouter.get("/", requireDutyOfficer, async (_req, res) => {
-  const flags = await StatusFlagRepository.listActiveToday();
+  const flags = await StatusFlagRepository.listAll();
   res.json({ flags });
 });
 

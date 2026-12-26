@@ -6,6 +6,7 @@ export interface SitrepReport {
   presentZAFS: number;
   presentZWAFS: number;
   pass: number;
+  awol: number;
   deserter: number;
   guard: number;
   absent: number;
@@ -24,7 +25,7 @@ function textFormat(r: SitrepReport): string {
     ``,
     `     *b. Pass - ${r.pass}`,
     ``,
-    `     *c. Deserter - ${r.deserter}`,
+    `     *c. AWOL - ${r.awol}, Deserter - ${r.deserter}`,
     ``,
     `     *d. Guard - ${r.guard}`,
     ``,
@@ -58,6 +59,7 @@ export const ReportFactory = {
         presentZAFS: 0,
         presentZWAFS: 0,
         pass: 0,
+        awol: 0,
         deserter: 0,
         guard: 0,
         absent: 0,
@@ -72,6 +74,7 @@ export const ReportFactory = {
     let presentZAFS = 0;
     let presentZWAFS = 0;
     let pass = 0;
+    let awol = 0;
     let deserter = 0;
     let guard = 0;
     let absent = 0;
@@ -89,6 +92,9 @@ export const ReportFactory = {
           break;
         case "PASS":
           pass += n;
+          break;
+        case "AWOL":
+          awol += n;
           break;
         case "DESERTER":
           deserter += n;
@@ -112,6 +118,7 @@ export const ReportFactory = {
       presentZAFS,
       presentZWAFS,
       pass,
+      awol,
       deserter,
       guard,
       absent,

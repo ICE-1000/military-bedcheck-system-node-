@@ -110,5 +110,20 @@ CREATE TABLE IF NOT EXISTS allowed_network (
   label TEXT NOT NULL,
   added_by INTEGER REFERENCES user_account(id),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
+);
 
+ALTER TABLE user_account ADD COLUMN IF NOT EXISTS full_name TEXT;
+ALTER TABLE user_account ADD COLUMN IF NOT EXISTS active BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE user_account ADD COLUMN IF NOT EXISTS last_login_at TIMESTAMPTZ;
+ALTER TABLE user_account ADD COLUMN IF NOT EXISTS created_by INTEGER REFERENCES user_account(id);
+CREATE UNIQUE INDEX IF NOT EXISTS user_account_username_ci ON user_account (lower(username));
+UPDATE user_account SET role = 'admin'
+ WHERE id = (SELECT min(id) FROM user_account WHERE active)
+   AND NOT EXISTS (SELECT 1 FROM user_account WHERE role = 'admin' AND active);
+
+ALTER TABLE user_account ADD COLUMN IF NOT EXISTS rank TEXT;
+
+ALTER TABLE rank ADD COLUMN IF NOT EXISTS title TEXT;
+ALTER TABLE rank ADD COLUMN IF NOT EXISTS seniority INTEGER;
+
+ALTER TABLE room ADD COLUMN IF NOT EXISTS hostel TEXT;

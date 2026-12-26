@@ -1,6 +1,17 @@
 import { query, queryOne } from "../db/connection";
 import type { StatusFlagRow, FlagType } from "../types";
 
+export interface FlagListRow extends Omit<StatusFlagRow, "start_date" | "end_date"> {
+  start_date: string;
+  end_date: string;
+  trainee_name: string;
+  svc_no: string;
+  rank_name: string;
+  room_no: string;
+  hostel: string | null;
+  authorized_by_name: string | null;
+}
+
 export interface CreateFlagInput {
   traineeId: number;
   flagType: FlagType;
@@ -44,14 +55,26 @@ export const StatusFlagRepository = {
 
   async listForTrainee(traineeId: number): Promise<StatusFlagRow[]> {
     return query<StatusFlagRow>(
-      `SELECT * FROM status_flag WHERE trainee_id = $1 ORDER BY start_date DESC`,
+      `SELECT id, trainee_id, flag_type, authorized_by, created_at,
+         to_char(start_date, 'YYYY-MM-DD') AS start_date, to_char(end_date, 'YYYY-MM-DD') AS end_date
+       FROM status_flag WHERE trainee_id = $1 ORDER BY start_date DESC`,
       [traineeId]
     );
   },
 
-  async listActiveToday(): Promise<StatusFlagRow[]> {
-    return query<StatusFlagRow>(
-      `SELECT * FROM status_flag WHERE start_date <= CURRENT_DATE AND end_date >= CURRENT_DATE`
+  async listAll(): Promise<FlagListRow[]> {
+    return query<FlagListRow>(
+      `SELECT f.id, f.trainee_id, f.flag_type, f.authorized_by, f.created_at,
+         to_char(f.start_date, 'YYYY-MM-DD') AS start_date,
+         to_char(f.end_date, 'YYYY-MM-DD') AS end_date,
+         t.name AS trainee_name, t.svc_no, r.name AS rank_name, rm.room_no, rm.hostel,
+         u.username AS authorized_by_name
+       FROM status_flag f
+       JOIN trainee t ON t.id = f.trainee_id
+       JOIN rank r ON r.id = t.rank_id
+       JOIN room rm ON rm.id = t.room_id
+       LEFT JOIN user_account u ON u.id = f.authorized_by
+       ORDER BY f.start_date DESC, f.id DESC`
     );
   },
 };

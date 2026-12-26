@@ -7,26 +7,9 @@ module.exports = {
   ],
   theme: {
     extend: {
-      // The whole app is deliberately monospace throughout (ops-console
-      // aesthetic) — both font-sans and font-mono resolve to the same
-      // stack so either utility class works.
       fontFamily: {
-        sans: [
-          "ui-monospace",
-          "SFMono-Regular",
-          "Cascadia Code",
-          "Menlo",
-          "Consolas",
-          "monospace",
-        ],
-        mono: [
-          "ui-monospace",
-          "SFMono-Regular",
-          "Cascadia Code",
-          "Menlo",
-          "Consolas",
-          "monospace",
-        ],
+        sans: ["Segoe UI", "Helvetica Neue", "Arial", "sans-serif"],
+        mono: ["Consolas", "Cascadia Mono", "ui-monospace", "monospace"],
       },
     },
   },

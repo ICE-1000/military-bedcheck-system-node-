@@ -9,7 +9,8 @@ export type AttendanceStatus =
   | "ON_MISSION"
   | "ON_RECESS"
   | "ABSENT"
-  | "DESERTER"
+  | "AWOL" // Absent Without Leave: 3 to 20 consecutive unexplained absences
+  | "DESERTER" // 21 or more consecutive unexplained absences
   | "UNKNOWN";
 
 export type FlagType = "GUARD" | "PASS" | "SICK" | "ON_MISSION" | "ON_RECESS";
@@ -26,6 +27,7 @@ export interface Rank {
 export interface Room {
   id: number;
   room_no: string;
+  hostel: string | null;
   capacity: number;
 }
 
@@ -45,13 +47,21 @@ export interface Trainee {
 export interface TraineeWithRefs extends Trainee {
   rank_name: string;
   room_no: string;
+  hostel: string | null;
 }
+
+export type UserRole = "admin" | "duty_officer";
 
 export interface UserAccount {
   id: number;
   username: string;
   password_hash: string;
-  role: string;
+  role: UserRole;
+  rank: string | null;
+  full_name: string | null;
+  active: boolean;
+  last_login_at: string | null;
+  created_by: number | null;
   created_at: string;
 }
 
@@ -97,4 +107,5 @@ export interface WebAuthnCredentialRow {
   device_type: string | null;
   backed_up: boolean;
   transports: string | null;
+  created_at: string;
 }

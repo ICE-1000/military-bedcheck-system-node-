@@ -1,5 +1,11 @@
-import { query, queryOne } from "../db/connection";
+import { getPool, query, queryOne } from "../db/connection";
 import type { Trainee, TraineeWithRefs, Gender } from "../types";
+
+export interface TraineeListRow extends TraineeWithRefs {
+  device_enrolled: boolean;
+  scanner_enrolled: boolean;
+  last_scanned: string | null;
+}
 
 export interface NewTraineeInput {
   svcNo: string;
@@ -29,7 +35,7 @@ export const TraineeRepository = {
 
   async findById(id: number): Promise<TraineeWithRefs | null> {
     return queryOne<TraineeWithRefs>(
-      `SELECT t.*, r.name AS rank_name, rm.room_no AS room_no
+      `SELECT t.*, r.name AS rank_name, rm.room_no AS room_no, rm.hostel
        FROM trainee t
        JOIN rank r ON r.id = t.rank_id
        JOIN room rm ON rm.id = t.room_id
@@ -42,14 +48,64 @@ export const TraineeRepository = {
     return queryOne<Trainee>(`SELECT * FROM trainee WHERE svc_no = $1`, [svcNo]);
   },
 
-  async findAll(): Promise<TraineeWithRefs[]> {
-    return query<TraineeWithRefs>(
-      `SELECT t.*, r.name AS rank_name, rm.room_no AS room_no
+  async findBySvcNoLoose(svcNo: string): Promise<TraineeWithRefs | null> {
+    return queryOne<TraineeWithRefs>(
+      `SELECT t.*, r.name AS rank_name, rm.room_no, rm.hostel FROM trainee t
+       JOIN rank r ON r.id = t.rank_id JOIN room rm ON rm.id = t.room_id
+       WHERE regexp_replace(lower(t.svc_no), '[^a-z0-9]', '', 'g') = regexp_replace(lower($1), '[^a-z0-9]', '', 'g')`,
+      [svcNo]
+    );
+  },
+
+  async findBySameName(name: string): Promise<TraineeWithRefs[]> {
+    const key = (n: string) => n.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).sort().join(" ");
+    const rows = await query<TraineeWithRefs>(
+      `SELECT t.*, r.name AS rank_name, rm.room_no, rm.hostel FROM trainee t
+       JOIN rank r ON r.id = t.rank_id JOIN room rm ON rm.id = t.room_id`
+    );
+    return rows.filter((t) => key(t.name) === key(name));
+  },
+
+  async remove(id: number): Promise<boolean> {
+    const client = await getPool().connect();
+    try {
+      await client.query("BEGIN");
+      await client.query(`DELETE FROM attendance_record WHERE trainee_id = $1`, [id]);
+      await client.query(`DELETE FROM status_flag WHERE trainee_id = $1`, [id]);
+      await client.query(`DELETE FROM webauthn_credential WHERE trainee_id = $1`, [id]);
+      await client.query(`DELETE FROM external_fingerprint_template WHERE trainee_id = $1`, [id]);
+      const res = await client.query(`DELETE FROM trainee WHERE id = $1`, [id]);
+      await client.query("COMMIT");
+      return (res.rowCount ?? 0) > 0;
+    } catch (err) {
+      await client.query("ROLLBACK");
+      throw err;
+    } finally {
+      client.release();
+    }
+  },
+
+  async findAll(): Promise<TraineeListRow[]> {
+    return query<TraineeListRow>(
+      `SELECT t.*, r.name AS rank_name, rm.room_no AS room_no, rm.hostel,
+         EXISTS (SELECT 1 FROM webauthn_credential w WHERE w.trainee_id = t.id) AS device_enrolled,
+         EXISTS (SELECT 1 FROM external_fingerprint_template x WHERE x.trainee_id = t.id) AS scanner_enrolled,
+         (SELECT MAX(a.timestamp_scanned) FROM attendance_record a WHERE a.trainee_id = t.id) AS last_scanned
        FROM trainee t
        JOIN rank r ON r.id = t.rank_id
        JOIN room rm ON rm.id = t.room_id
        ORDER BY t.name ASC`
     );
+  },
+
+  async rollStrength(date: string): Promise<{ zaf: number; zwaf: number }> {
+    const rows = await query<{ gender: string; count: string }>(
+      `SELECT gender, COUNT(*)::text AS count FROM trainee
+       WHERE created_at < ($1::date + 1) GROUP BY gender`,
+      [date]
+    );
+    const get = (g: string) => parseInt(rows.find((r) => r.gender === g)?.count ?? "0", 10);
+    return { zaf: get("ZAF"), zwaf: get("ZWAF") };
   },
 
   async updateStatus(id: number, status: string): Promise<void> {
@@ -70,12 +126,17 @@ export const TraineeRepository = {
   },
 
   async listRanks() {
-    return query<{ id: number; name: string }>(`SELECT * FROM rank ORDER BY id ASC`);
+    return query<{ id: number; name: string; title: string | null }>(
+      `SELECT id, name, title FROM rank ORDER BY seniority NULLS LAST, id`
+    );
   },
 
   async listRooms() {
-    return query<{ id: number; room_no: string; capacity: number }>(
-      `SELECT * FROM room ORDER BY room_no ASC`
+    return query<{ id: number; room_no: string; hostel: string; occupants: number }>(
+      `SELECT rm.id, rm.room_no, rm.hostel, COUNT(t.id)::int AS occupants
+       FROM room rm LEFT JOIN trainee t ON t.room_id = rm.id
+       WHERE rm.hostel IS NOT NULL
+       GROUP BY rm.id ORDER BY rm.hostel, rm.room_no`
     );
   },
 };

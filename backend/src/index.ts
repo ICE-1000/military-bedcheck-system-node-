@@ -13,6 +13,10 @@ import { scheduleRouter } from "./routes/schedule";
 import { flagsRouter } from "./routes/flags";
 import { sitrepRouter, bedcheckRouter } from "./routes/sitrep";
 import { networkRouter } from "./routes/network";
+import { usersRouter } from "./routes/users";
+import { startBridge, stopBridgeOnExit } from "./lib/bridge/supervisor";
+import { syncRanks } from "./lib/ranks";
+import { syncHostels } from "./lib/hostels";
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -45,6 +49,7 @@ app.use("/api/flags", flagsRouter);
 app.use("/api/sitrep", sitrepRouter);
 app.use("/api/bedcheck", bedcheckRouter);
 app.use("/api/network", networkRouter);
+app.use("/api/users", usersRouter);
 
 // Centralised error handler — surfaces a JSON error instead of crashing
 // the process on an unexpected exception inside a route handler.
@@ -55,9 +60,13 @@ app.use((err: unknown, _req: express.Request, res: express.Response, _next: expr
 
 async function start() {
   await ensureSchema();
+  await syncRanks();
+  await syncHostels();
   app.listen(PORT, () => {
     console.log(`TTS backend API listening on http://localhost:${PORT}`);
     console.log(`Accepting requests from frontend origin: ${FRONTEND_ORIGIN}`);
+    stopBridgeOnExit();
+    void startBridge();
   });
 }
 

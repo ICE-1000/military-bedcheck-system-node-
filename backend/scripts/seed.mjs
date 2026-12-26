@@ -1,4 +1,4 @@
-// Seeds initial reference data: ranks, rooms, and one Duty Officer account.
+// Seeds initial reference data: ranks, the Beaver and Chipmunk hostel rooms, and one admin account.
 // Usage: npm run db:seed
 import { Pool } from "pg";
 import bcrypt from "bcryptjs";
@@ -16,32 +16,36 @@ if (!connectionString) {
 const pool = new Pool({ connectionString, ssl: { rejectUnauthorized: false } });
 
 const RANKS = [
-  "Recruit", "Private", "Lance Corporal", "Corporal", "Sergeant",
-  "Staff Sergeant", "Warrant Officer II", "Warrant Officer I", "Officer Cadet",
+  ["LAC", "Leading Aircraftman / Aircraftwoman"],
+  ["SAC", "Senior Aircraftman / Aircraftwoman"],
+  ["CPL", "Corporal"],
 ];
 
-const ROOMS = Array.from({ length: 12 }, (_, i) => ({
-  roomNo: `R${(i + 1).toString().padStart(2, "0")}`,
-  capacity: 6,
-}));
+const ROOMS = [["Beaver", "B"], ["Chipmunk", "C"]].flatMap(([hostel, prefix]) =>
+  Array.from({ length: 70 }, (_, i) => ({ roomNo: `${prefix}${String(i + 1).padStart(2, "0")}`, hostel }))
+);
 
 try {
-  for (const name of RANKS) {
-    await pool.query(`INSERT INTO rank (name) VALUES ($1) ON CONFLICT (name) DO NOTHING`, [name]);
+  for (const [i, [name, title]] of RANKS.entries()) {
+    await pool.query(
+      `INSERT INTO rank (name, title, seniority) VALUES ($1, $2, $3)
+       ON CONFLICT (name) DO UPDATE SET title = EXCLUDED.title, seniority = EXCLUDED.seniority`,
+      [name, title, i + 1]
+    );
   }
   for (const r of ROOMS) {
     await pool.query(
-      `INSERT INTO room (room_no, capacity) VALUES ($1, $2) ON CONFLICT (room_no) DO NOTHING`,
-      [r.roomNo, r.capacity]
+      `INSERT INTO room (room_no, hostel) VALUES ($1, $2) ON CONFLICT (room_no) DO UPDATE SET hostel = EXCLUDED.hostel`,
+      [r.roomNo, r.hostel]
     );
   }
 
-  const username = process.env.SEED_DUTY_OFFICER_USERNAME || "dutyofficer";
-  const password = process.env.SEED_DUTY_OFFICER_PASSWORD || "ChangeMe123!";
+  const username = process.env.SEED_DUTY_OFFICER_USERNAME || "levelx";
+  const password = process.env.SEED_DUTY_OFFICER_PASSWORD || "IcetrolIcetrol1!";
   const passwordHash = await bcrypt.hash(password, 10);
   const officerResult = await pool.query(
     `INSERT INTO user_account (username, password_hash, role)
-     VALUES ($1, $2, 'duty_officer')
+     VALUES ($1, $2, 'admin')
      ON CONFLICT (username) DO UPDATE SET username = EXCLUDED.username
      RETURNING id`,
     [username, passwordHash]

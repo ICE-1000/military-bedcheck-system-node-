@@ -1,59 +1,128 @@
 import { Router } from "express";
+import { z } from "zod";
 import { ExternalFingerprintRepository } from "../lib/repositories/externalFingerprintRepository";
 import { requireDutyOfficer } from "../lib/auth/guard";
 import { requireCampNetwork } from "../lib/auth/networkGuard";
-import { BedCheckService } from "../lib/services/bedCheckService";
+import {
+  issueScanChallenge,
+  requireBridge,
+  requireBridgeConfigured,
+  verifySignedEnrollment,
+  verifySignedScan,
+} from "../lib/auth/bridgeAuth";
+import { BedCheckNotOpenError, BedCheckService } from "../lib/services/bedCheckService";
 import { TraineeRepository } from "../lib/repositories/traineeRepository";
 
 export const externalRouter = Router();
 
-/**
- * Called by the Duty Officer Console after the browser has already talked
- * to the local fingerprint bridge and captured a template. The bridge
- * itself keeps the authoritative match-ready copy in its local device DB;
- * this endpoint stores a backup in Postgres so the bridge can be re-synced.
- */
-externalRouter.post("/enroll", requireDutyOfficer, async (req, res) => {
-  const { traineeId, templateData } = req.body;
-  if (!traineeId || !templateData) {
-    res.status(400).json({ error: "traineeId and templateData are required" });
-    return;
-  }
-  await ExternalFingerprintRepository.save(traineeId, templateData);
-  res.json({ ok: true });
+const enrollSchema = z.object({
+  traineeId: z.number().int().positive(),
+  templateData: z.string().min(1),
+  signature: z.string().regex(/^[0-9a-f]{64}$/),
+  replace: z.boolean().optional(),
 });
 
-/**
- * Called by the Trainee Kiosk after the browser has asked the local
- * fingerprint bridge to identify a scan. Public: this is the kiosk's own
- * call, not a Duty Officer action. Gated by requireCampNetwork for
- * consistency with the built-in-device path, even though the external
- * scanner is inherently attached to a specific kiosk PC.
- */
-externalRouter.post("/scan", requireCampNetwork, async (req, res) => {
-  const { traineeId, matchScore } = req.body;
-
-  if (!traineeId) {
-    res.status(400).json({ error: "traineeId is required" });
+externalRouter.post("/enroll", requireDutyOfficer, requireBridgeConfigured, async (req, res, next) => {
+  const parsed = enrollSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "A fingerprint captured and checked by the reader is required" });
     return;
   }
-  if (typeof matchScore === "number" && matchScore < 40) {
+  const { traineeId, templateData, signature, replace } = parsed.data;
+  if (!verifySignedEnrollment({ traineeId, templateBase64: templateData, signature })) {
+    res.status(401).json({ error: "This fingerprint was not checked by the reader. Capture it again." });
+    return;
+  }
+  try {
+    const trainee = await TraineeRepository.findById(traineeId);
+    if (!trainee) {
+      res.status(404).json({ error: "Trainee not found" });
+      return;
+    }
+    if (!replace && (await ExternalFingerprintRepository.findByTraineeId(traineeId))) {
+      res.status(409).json({
+        code: "ALREADY_ENROLLED",
+        error: `${trainee.name} already has a fingerprint enrolled. Remove it first to enrol a new one.`,
+      });
+      return;
+    }
+    const owner = await ExternalFingerprintRepository.findOtherOwner(traineeId, templateData);
+    if (owner) {
+      const other = await TraineeRepository.findById(owner.trainee_id);
+      res.status(409).json({
+        code: "DUPLICATE",
+        error: "This fingerprint is already enrolled to another trainee.",
+        existing: other && { id: other.id, name: other.name, svcNo: other.svc_no, rank: other.rank_name, room: other.room_no },
+      });
+      return;
+    }
+    await ExternalFingerprintRepository.save(traineeId, templateData);
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+externalRouter.get("/templates", requireBridge, async (_req, res, next) => {
+  try {
+    const rows = await ExternalFingerprintRepository.listAll();
+    res.json({
+      templates: rows.map((row) => ({ traineeId: row.trainee_id, templateData: row.template_data })),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+externalRouter.post("/challenge", requireCampNetwork, requireBridgeConfigured, (_req, res) => {
+  res.json({ challenge: issueScanChallenge() });
+});
+
+const signedScanSchema = z.object({
+  challenge: z.string().regex(/^[0-9a-f]{64}$/),
+  traineeId: z.number().int().positive(),
+  matchScore: z.number().int().min(0),
+  signature: z.string().regex(/^[0-9a-f]{64}$/),
+});
+
+externalRouter.post("/scan", requireCampNetwork, requireBridgeConfigured, async (req, res, next) => {
+  const parsed = signedScanSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "A signed scan from the fingerprint bridge is required" });
+    return;
+  }
+  const { challenge, traineeId, matchScore, signature } = parsed.data;
+  if (!verifySignedScan({ challenge, traineeId, score: matchScore, signature })) {
+    res.status(401).json({ error: "Scan could not be verified, please scan again" });
+    return;
+  }
+  if (matchScore < 40) {
     res.status(401).json({ error: "Match confidence too low, please rescan" });
     return;
   }
 
-  const trainee = await TraineeRepository.findById(traineeId);
-  if (!trainee) {
-    res.status(404).json({ error: "No trainee found for this fingerprint" });
-    return;
+  try {
+    const trainee = await TraineeRepository.findById(traineeId);
+    if (!trainee) {
+      res.status(404).json({ error: "No trainee found for this fingerprint" });
+      return;
+    }
+
+    const result = await BedCheckService.processScan(traineeId, "EXTERNAL_SCANNER");
+
+    res.json({
+      ok: true,
+      traineeName: trainee.name,
+      svcNo: trainee.svc_no,
+      status: result.status,
+      alreadyScanned: result.alreadyScanned,
+      scannedAt: result.scannedAt,
+    });
+  } catch (err) {
+    if (err instanceof BedCheckNotOpenError) {
+      res.status(409).json({ error: err.message });
+      return;
+    }
+    next(err);
   }
-
-  const result = await BedCheckService.processScan(traineeId, "EXTERNAL_SCANNER");
-
-  res.json({
-    ok: true,
-    traineeName: trainee.name,
-    svcNo: trainee.svc_no,
-    status: result.status,
-  });
 });
